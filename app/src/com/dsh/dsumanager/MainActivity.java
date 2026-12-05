@@ -359,11 +359,8 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             gap.leftMargin = dp(8);
-            TextView reboot = actionButton("重启到 DSU", P.onPrimaryContainer, P.primaryContainer,
-                    v -> confirmRebootToDsu());
-            reboot.setEnabled(!state.slots.isEmpty());
-            reboot.setAlpha(state.slots.isEmpty() ? 0.5f : 1f);
-            row.addView(reboot, gap);
+            row.addView(actionButton("重启", P.onPrimaryContainer, P.primaryContainer,
+                    v -> showRebootPicker()), gap);
         }
         st.addView(row);
         bodyBox.addView(st, cardParams());
@@ -908,6 +905,26 @@ public class MainActivity extends Activity {
             startInstall(slot, (long) gb * 1024L * 1024L * 1024L);
         }));
         dlg.show();
+    }
+
+    private void showRebootPicker() {
+        final String[] names = new String[state.slots.size() + 1];
+        names[0] = "主系统";
+        for (int i = 0; i < state.slots.size(); i++) {
+            DsuManager.Slot s = state.slots.get(i);
+            names[i + 1] = s.name + (s.name.equals(activeSlot) ? "（当前）" : "");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("重启到")
+                .setItems(names, (d, which) -> {
+                    if (which == 0) {
+                        confirmRebootFromMainCard();
+                    } else {
+                        askRebootToDsu(state.slots.get(which - 1).name);
+                    }
+                })
+                .setNegativeButton("取消", null)
+                .show();
     }
 
     private void confirmRebootToDsu() {
