@@ -2,7 +2,6 @@
 
 > [!WARNING]
 > **This is a vibe coding project and may contain bugs, compatibility issues, or data risks. **
->
 > **本项目为 Vibe Coding 作品，可能存在一些问题（包括 Bug、兼容性问题或数据风险）。**
 
 [简体中文](README.md) | **English**
