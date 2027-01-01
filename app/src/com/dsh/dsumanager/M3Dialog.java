@@ -18,7 +18,7 @@ import android.widget.TextView;
 /** 设置页统一的 Material 3 风格弹窗，不改变平台对话框的回调和选择逻辑。 */
 public final class M3Dialog {
 
-    public static final class Builder extends AlertDialog.Builder {
+    public static final class Builder extends I18nDialog.Builder {
         public Builder(Context context) {
             super(context, ThemeUtil.isDark(context)
                     ? android.R.style.Theme_Material_Dialog_Alert

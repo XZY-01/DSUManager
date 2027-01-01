@@ -67,6 +67,7 @@ public class SettingsActivity extends Activity {
     private boolean monetSnapshot;
     private int seedSnapshot;
     private boolean darkSnapshot;
+    private String langSnapshot;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -74,6 +75,7 @@ public class SettingsActivity extends Activity {
         monetSnapshot = AppPrefs.monet(this);
         seedSnapshot = AppPrefs.seedColor(this);
         darkSnapshot = ThemeUtil.isDark(this);
+        langSnapshot = I18n.languageCode(this);
         P = ThemeUtil.palette(this);
         dark = ThemeUtil.isDark(this);
         buildUi();
@@ -92,6 +94,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!I18n.languageCode(this).equals(langSnapshot)) { recreate(); return; }
         if (AppPrefs.monet(this) != monetSnapshot || AppPrefs.seedColor(this) != seedSnapshot) {
             recreate();
             return;
@@ -113,6 +116,7 @@ public class SettingsActivity extends Activity {
     /** 深色 / 浅色切换：只用当前缓存的槽状态重建界面，不重新检测 DSU 槽。 */
     private void applyThemeNow() {
         darkSnapshot = ThemeUtil.isDark(this);
+        langSnapshot = I18n.languageCode(this);
         P = ThemeUtil.palette(this);
         dark = darkSnapshot;
         buildUi();
@@ -148,7 +152,7 @@ public class SettingsActivity extends Activity {
 
     private TextView text(String s, float size, int color, boolean medium) {
         TextView t = new TextView(this);
-        t.setText(s);
+        t.setText(I18n.t(this, s));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         t.setTextColor(color);
         t.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
@@ -501,6 +505,7 @@ public class SettingsActivity extends Activity {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("外观", 16f, P.onSurface, true));
         c.addView(settingRow("主题色", themeSummary(), v -> showThemeDialog()));
+        c.addView(settingRow("语言", I18n.languageSummary(this), v -> showLanguageDialog()));
         return c;
     }
 
@@ -756,7 +761,7 @@ public class SettingsActivity extends Activity {
                     ? "已复制 " + DsuManager.fmtBytes(doneKB * 1024)
                         + " / " + DsuManager.fmtBytes(totalKB * 1024)
                     : "已复制 " + DsuManager.fmtBytes(doneKB * 1024);
-            ui.post(() -> status.setText(s));
+            ui.post(() -> status.setText(I18n.t(SettingsActivity.this, s)));
         }
 
         void dismiss() {
@@ -771,8 +776,8 @@ public class SettingsActivity extends Activity {
     private LinearLayout aboutCard() {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("关于", 16f, P.onSurface, true));
-        c.addView(text("DSU Manager v2.9.2", 12f, P.onSurfaceVariant, false));
-        c.addView(settingRow("更新日志", "1.0 → 2.9.2", v -> showChangelog()));
+        c.addView(text("DSU Manager v3.0", 12f, P.onSurfaceVariant, false));
+        c.addView(settingRow("更新日志", "1.0 → 3.0", v -> showChangelog()));
         c.addView(settingRow("检查更新", "当前 v" + currentVersionName(), v -> checkUpdate()));
         c.addView(settingRow("GitHub 仓库", "github.com/XZY-01/DSUManager",
                 v -> openUrl("https://github.com/XZY-01/DSUManager")));
@@ -903,6 +908,47 @@ public class SettingsActivity extends Activity {
             th.setColor(checked ? thumbOn : thumbOff);
             canvas.drawCircle(checked ? w - r : r, h / 2f, r - dp(3), th);
         }
+    }
+
+    private void showLanguageDialog() {
+        final String[] codes = I18n.languageCodes();
+        String[] items = new String[codes.length];
+        int cur = 0;
+        String mode = I18n.mode(this);
+        for (int i = 0; i < codes.length; i++) {
+            items[i] = I18n.languageName(codes[i]);
+            if (codes[i].equals(mode)) cur = i;
+        }
+        new M3Dialog.Builder(this)
+                .setTitle("语言")
+                .setSingleChoiceItems(items, cur, (d, which) -> {
+                    AppPrefs.setLanguage(this, codes[which]);
+                    AppLog.event(this, "语言：" + items[which]);
+                    d.dismiss();
+                    recreate();
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void showChangelog() {
+        if (!I18n.isZh(this)) {
+            String en = "DSU Manager changelog\n\n"
+                    + "3.0 (2027-01)\n"
+                    + "· Added language settings: Follow system + Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish, French, German, Portuguese, Russian, Italian, Arabic, Hindi, Thai, Vietnamese, Indonesian, Turkish, Dutch, Polish, Ukrainian\n"
+                    + "· Logs: document icon left of Settings; kept in memory only and never saved to disk\n"
+                    + "· Main and settings pages, dialogs, buttons and prompts follow the selected language\n"
+                    + "\n2.9.2 (2027-01)\n"
+                    + "· Added app state logs beside Settings\n"
+                    + "\n2.9.1 (2026-12)\n"
+                    + "· Material 3 dialog style; centered dialogs and visible custom color entry\n"
+                    + "\n2.9 (2026-12)\n"
+                    + "· File picker setting (SAF / MT Manager); install cache cleanup\n";
+            new M3Dialog.Builder(this).setTitle("Changelog").setMessage(en)
+                    .setPositiveButton("知道了", null).show();
+            return;
+        }
+        showChangelogZh();
     }
 
     private void showThemeDialog() {
@@ -1147,8 +1193,13 @@ public class SettingsActivity extends Activity {
                 .show();
     }
 
-    private void showChangelog() {
+    private void showChangelogZh() {
         String text = "DSU Manager 更新日志\n\n"
+                + "3.0（2027-01）\n"
+                + "· 新增多语言：跟随系统 + 简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português、Русский、Italiano、العربية、हिन्दी、ไทย、Tiếng Việt、Bahasa Indonesia、Türkçe、Nederlands、Polski、Українська\n"
+                + "· 日志入口改为设置左侧的文档图标；日志仅保留在当前运行内存，不自动保存，退出后清除\n"
+                + "· 中英文界面覆盖主页、设置页、弹窗和提示，系统语言变化自动适配\n"
+                + "\n"
                 + "2.9.2（2027-01）\n"
                 + "· 新增应用状态日志：首页设置按钮旁「日志」可查看；环境、DSU 槽位、主题、设置变化自动记录\n"
                 + "\n"
@@ -1284,6 +1335,6 @@ public class SettingsActivity extends Activity {
     }
 
     private void toast(String s) {
-        ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show());
+        ui.post(() -> Toast.makeText(this, I18n.t(this, s), Toast.LENGTH_LONG).show());
     }
 }

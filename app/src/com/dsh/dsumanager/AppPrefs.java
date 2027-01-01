@@ -42,6 +42,15 @@ public final class AppPrefs {
         logSettings(c);
     }
 
+    // 界面语言：auto / zh / en
+    public static String language(Context c) {
+        return p(c).getString("language", "auto");
+    }
+
+    public static void setLanguage(Context c, String v) {
+        p(c).edit().putString("language", v).apply();
+    }
+
     // 主系统名称：disabled / device
     public static String mainNameMode(Context c) {
         return p(c).getString("main_name_mode", "disabled");

@@ -3,86 +3,81 @@ package com.dsh.dsumanager;
 import android.content.Context;
 import android.content.SharedPreferences;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
-/** 应用状态日志：状态发生变化时追加记录，保存在应用私有目录。 */
+/** 应用状态日志：仅保存在当前进程内存中，不写入磁盘；应用退出后自动消失。 */
 public final class AppLog {
 
     private static final String STATE_PREFS = "dsu_log_state";
     private static final String FILE_NAME = "app_state.log";
-    private static final int MAX_BYTES = 256 * 1024;
     private static final Object LOCK = new Object();
+    private static final int MAX_CHARS = 48 * 1024;
+    private static final int MAX_LINES = 600;
+    private static final ArrayList<String> LINES = new ArrayList<>();
+    private static final Map<String, String> LAST_STATE = new HashMap<>();
+    private static int totalChars = 0;
 
     /** 某个状态项和上次记录不同时，写一条新日志。 */
     public static void recordState(Context c, String key, String state) {
         if (c == null || key == null) return;
         if (state == null) state = "";
         Context app = c.getApplicationContext();
+        key = I18n.t(app, key);
+        state = I18n.t(app, state);
         synchronized (LOCK) {
-            SharedPreferences sp = app.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
-            String old = sp.getString(key, null);
+            String old = LAST_STATE.get(key);
             if (state.equals(old)) return;
-            sp.edit().putString(key, state).apply();
-            append(app, key + "：" + state);
+            LAST_STATE.put(key, state);
+            append(key + "：" + state);
         }
     }
 
     /** 记录一次性事件（例如安装、重启、备份结果）。 */
     public static void event(Context c, String text) {
         if (c == null || text == null || text.isEmpty()) return;
+        text = I18n.t(c, text);
         synchronized (LOCK) {
-            append(c.getApplicationContext(), text);
+            append(text);
         }
     }
 
     public static String read(Context c) {
         if (c == null) return "";
         synchronized (LOCK) {
-            File f = new File(c.getApplicationContext().getFilesDir(), FILE_NAME);
-            if (!f.exists() || f.length() == 0) return "暂无状态日志";
-            try {
-                return new String(readBytes(f), StandardCharsets.UTF_8);
-            } catch (Throwable ignored) {
-                return "日志读取失败";
-            }
+            if (LINES.isEmpty()) return I18n.t(c, "无") + " · " + I18n.t(c, "日志");
+            StringBuilder sb = new StringBuilder();
+            for (String line : LINES) sb.append(line).append('\n');
+            return sb.toString();
         }
     }
 
-    private static void append(Context app, String line) {
-        File f = new File(app.getFilesDir(), FILE_NAME);
+    private static void append(String text) {
+        String ts = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date());
+        String line = ts + "  " + text;
+        LINES.add(line);
+        totalChars += line.length() + 1;
+        while (!LINES.isEmpty() && (LINES.size() > MAX_LINES || totalChars > MAX_CHARS)) {
+            String old = LINES.remove(0);
+            totalChars -= old.length() + 1;
+        }
+    }
+
+    /** 清理旧版本留下的自动日志文件与状态记录，避免继续落盘。 */
+    public static void cleanupLegacy(Context c) {
+        if (c == null) return;
         try {
-            if (f.length() > MAX_BYTES) {
-                byte[] all = readBytes(f);
-                int keep = all.length - MAX_BYTES / 2;
-                while (keep < all.length && all[keep] != '\n') keep++;
-                if (keep < all.length) keep++;
-                try (FileOutputStream out = new FileOutputStream(f, false)) {
-                    out.write(all, keep, all.length - keep);
-                }
-            }
-            String ts = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date());
-            byte[] bytes = (ts + "  " + line + "\n").getBytes(StandardCharsets.UTF_8);
-            try (FileOutputStream out = new FileOutputStream(f, true)) {
-                out.write(bytes);
-            }
+            File f = new File(c.getApplicationContext().getFilesDir(), FILE_NAME);
+            if (f.exists()) f.delete();
+            SharedPreferences sp = c.getApplicationContext()
+                    .getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE);
+            sp.edit().clear().apply();
         } catch (Throwable ignored) {
-        }
-    }
-
-    private static byte[] readBytes(File f) throws Exception {
-        try (FileInputStream in = new FileInputStream(f);
-             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            byte[] buf = new byte[4096];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            return out.toByteArray();
         }
     }
 

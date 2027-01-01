@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private boolean monetSnapshot;
     private int seedSnapshot;
     private boolean darkSnapshot;
+    private String langSnapshot;
     private File imageCache;
     private String pendingLogText;
     private String pendingLogName;
@@ -104,6 +105,8 @@ public class MainActivity extends Activity {
         darkSnapshot = ThemeUtil.isDark(this);
         P = ThemeUtil.palette(this);
         dark = ThemeUtil.isDark(this);
+        langSnapshot = I18n.languageCode(this);
+        AppLog.cleanupLegacy(this);
         AppLog.event(this, "应用启动");
         logThemeState();
         imageCache = new File(getCacheDir(), "images");
@@ -133,6 +136,7 @@ public class MainActivity extends Activity {
     /** 深色 / 浅色切换：只用当前缓存的槽状态重建界面，不重新检测 DSU 槽。 */
     private void applyThemeNow() {
         darkSnapshot = ThemeUtil.isDark(this);
+        langSnapshot = I18n.languageCode(this);
         P = ThemeUtil.palette(this);
         dark = darkSnapshot;
         logThemeState();
@@ -143,6 +147,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!I18n.languageCode(this).equals(langSnapshot)) { recreate(); return; }
         if (AppPrefs.monet(this) != monetSnapshot || AppPrefs.seedColor(this) != seedSnapshot) {
             recreate();
             return;
@@ -185,7 +190,7 @@ public class MainActivity extends Activity {
 
     private TextView text(String s, float size, int color, boolean medium) {
         TextView t = new TextView(this);
-        t.setText(s);
+        t.setText(I18n.t(this, s));
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         t.setTextColor(color);
         t.setTypeface(Typeface.create(medium ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
@@ -248,20 +253,16 @@ public class MainActivity extends Activity {
         titleBox.addView(subtitleView);
         top.addView(titleBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
+        LogIconButton logBtn = new LogIconButton(P);
+        logBtn.setOnClickListener(v -> showAppLog());
+        LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(dp(48), dp(48));
+        logLp.rightMargin = dp(2);
+        top.addView(logBtn, logLp);
+
         DotsButton dots = new DotsButton(P);
         dots.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        dots.setContentDescription(I18n.t(this, "应用设置"));
         top.addView(dots, new LinearLayout.LayoutParams(dp(48), dp(48)));
-
-        TextView logBtn = text("日志", 13f, P.onSurfaceVariant, true);
-        logBtn.setGravity(Gravity.CENTER);
-        logBtn.setPadding(dp(8), 0, dp(8), 0);
-        logBtn.setBackground(rippleBg(Color.TRANSPARENT, 100));
-        logBtn.setClickable(true);
-        logBtn.setOnClickListener(v -> showAppLog());
-        LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
-        logLp.rightMargin = dp(4);
-        top.addView(logBtn, logLp);
         content.addView(top);
 
         bodyBox = new LinearLayout(this);
@@ -313,6 +314,36 @@ public class MainActivity extends Activity {
             canvas.drawCircle(cx, cy - step, r, paint);
             canvas.drawCircle(cx, cy, r, paint);
             canvas.drawCircle(cx, cy + step, r, paint);
+        }
+    }
+
+    /** 日志图标：文档 + 文本行，位于设置按钮左侧。 */
+    private class LogIconButton extends View {
+        private final android.graphics.Paint paint =
+                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        LogIconButton(ThemeUtil.Palette p) {
+            super(MainActivity.this);
+            paint.setColor(p.onSurfaceVariant);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1.8f));
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            setClickable(true);
+            setContentDescription(I18n.t(MainActivity.this, "日志"));
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas canvas) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f;
+            float halfW = dp(8.5f), halfH = dp(10f);
+            android.graphics.RectF page = new android.graphics.RectF(
+                    cx - halfW, cy - halfH, cx + halfW, cy + halfH);
+            canvas.drawRoundRect(page, dp(3f), dp(3f), paint);
+            float x1 = cx - dp(4.4f), x2 = cx + dp(4.4f);
+            canvas.drawLine(x1, cy - dp(4.2f), x2, cy - dp(4.2f), paint);
+            canvas.drawLine(x1, cy, x2, cy, paint);
+            canvas.drawLine(x1, cy + dp(4.2f), cx + dp(1.2f), cy + dp(4.2f), paint);
         }
     }
 
@@ -424,7 +455,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(420));
         sv.setLayoutParams(svLp);
-        new AlertDialog.Builder(this)
+        new I18nDialog.Builder(this)
                 .setTitle("应用日志")
                 .setView(sv)
                 .setPositiveButton("关闭", null)
@@ -440,7 +471,7 @@ public class MainActivity extends Activity {
         } else {
             sub = "当前系统：" + EnvDetector.systemDisplayName(this);
         }
-        subtitleView.setText(sub);
+        subtitleView.setText(I18n.t(this, sub));
 
         // DSU 状态卡
         LinearLayout st = card(P.surfaceContainerHigh);
@@ -526,7 +557,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        TextView footer = text("DSU Manager v2.9.2　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
+        TextView footer = text("DSU Manager v3.0　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(14), 0, dp(8));
         bodyBox.addView(footer);
@@ -568,7 +599,7 @@ public class MainActivity extends Activity {
 
     private void confirmRebootFromMainCard() {
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new I18nDialog.Builder(this)
                 .setTitle(inDsu ? "重启到主系统？" : "重启手机？")
                 .setMessage(inDsu
                         ? "将关闭 DSU 并重启，进入主系统。"
@@ -684,7 +715,7 @@ public class MainActivity extends Activity {
 
     private void confirmDelete(DsuManager.Slot s) {
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new I18nDialog.Builder(this)
                 .setTitle("删除槽 " + s.name + "？")
                 .setMessage("会永久删除该槽的系统镜像和 userdata，不可恢复。")
                 .setNegativeButton("取消", null)
@@ -718,7 +749,7 @@ public class MainActivity extends Activity {
         in.setBackground(roundedStroke(P.surfaceVariant, 12, P.outline, 1));
         in.setPadding(dp(12), dp(8), dp(12), dp(8));
         box.addView(in);
-        AlertDialog dlg = new AlertDialog.Builder(this)
+        AlertDialog dlg = new I18nDialog.Builder(this)
                 .setView(box)
                 .setNegativeButton("取消", null)
                 .setPositiveButton("重命名", null)
@@ -763,7 +794,7 @@ public class MainActivity extends Activity {
             };
         }
         ThemeUtil.applyDialogTheme(this);
-        AlertDialog dlg = new AlertDialog.Builder(this)
+        AlertDialog dlg = new I18nDialog.Builder(this)
                 .setTitle("安装 DSU")
                 .setItems(items, (d, which) -> {
                     if (which == 0) pickImageFile();
@@ -1209,7 +1240,7 @@ public class MainActivity extends Activity {
         hint.setPadding(0, dp(10), 0, 0);
         box.addView(hint);
 
-        AlertDialog dlg = new AlertDialog.Builder(this)
+        AlertDialog dlg = new I18nDialog.Builder(this)
                 .setView(box)
                 .setNegativeButton("取消", (d, w) -> discardPendingPlan())
                 .setOnCancelListener(d -> discardPendingPlan())
@@ -1236,7 +1267,7 @@ public class MainActivity extends Activity {
             names[i + 1] = s.name + (s.name.equals(activeSlot) ? "（当前）" : "");
         }
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new I18nDialog.Builder(this)
                 .setTitle("重启到")
                 .setItems(names, (d, which) -> {
                     if (which == 0) {
@@ -1258,7 +1289,7 @@ public class MainActivity extends Activity {
         String[] names = new String[state.slots.size()];
         for (int i = 0; i < state.slots.size(); i++) names[i] = state.slots.get(i).name;
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new I18nDialog.Builder(this)
                 .setTitle("重启到哪个 DSU 槽？")
                 .setItems(names, (d, which) -> askRebootToDsu(names[which]))
                 .setNegativeButton("取消", null)
@@ -1270,7 +1301,7 @@ public class MainActivity extends Activity {
                 ? "将切换到该 DSU 槽并立即重启。"
                 : "将启用该槽并立即重启，仅本次启动；下次开机会回到主系统。";
         ThemeUtil.applyDialogTheme(this);
-        new AlertDialog.Builder(this)
+        new I18nDialog.Builder(this)
                 .setTitle("重启到 DSU「" + slot + "」？")
                 .setMessage(msg)
                 .setNegativeButton("取消", null)
@@ -1300,7 +1331,7 @@ public class MainActivity extends Activity {
 
     private void showNativeLaunchedDialog() {
         ThemeUtil.applyDialogTheme(this);
-        AlertDialog dlg = new AlertDialog.Builder(this)                .setTitle("已调起系统 DSU 安装器")
+        AlertDialog dlg = new I18nDialog.Builder(this)                .setTitle("已调起系统 DSU 安装器")
                 .setMessage("请在系统弹出的「动态系统更新」确认框里点「安装」。"
                         + "安装完成后可通过系统通知直接启动 DSU；回到本应用刷新即可看到新槽位。")
                 .setPositiveButton("知道了", null)
@@ -1331,7 +1362,7 @@ public class MainActivity extends Activity {
         }
         boolean detail = AppPrefs.showInstallDetails(this);
         final InstallLogger log = new InstallLogger(this, slot);
-        log.add("=== DSU Manager 2.9.2 安装开始 ===");
+        log.add("=== DSU Manager 3.0 安装开始 ===");
         log.add("slot=" + slot + " userdata=" + DsuManager.fmtBytes(userdataBytes)
                 + " domain=" + AppPrefs.installDomain(this));
 
@@ -1356,7 +1387,7 @@ public class MainActivity extends Activity {
             box.addView(sv, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dp(150)));
         }
-        AlertDialog dlg = new AlertDialog.Builder(this).setView(box).setCancelable(false).create();
+        AlertDialog dlg = new I18nDialog.Builder(this).setView(box).setCancelable(false).create();
         dlg.show();
         if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawable(rounded(P.surfaceContainerHigh, 24));
 
@@ -1386,7 +1417,7 @@ public class MainActivity extends Activity {
                             (permille, msg) -> {
                                 ui.post(() -> {
                                     bar.setProgress(permille);
-                                    status.setText(msg);
+                                    status.setText(I18n.t(this, msg));
                                 });
                                 if (permille - lastPct[0] >= 50) {
                                     lastPct[0] = permille;
@@ -1421,7 +1452,7 @@ public class MainActivity extends Activity {
                     } else if (plan.kind == ImageFormatDetector.KIND_MULTI) {
                         for (ImageFormatDetector.PartFile pf : plan.partFiles) {
                             log.add("安装分区 " + pf.name + "（" + DsuManager.fmtBytes(pf.size) + "）");
-                            ui.post(() -> status.setText("安装 " + pf.name
+                            ui.post(() -> status.setText(I18n.t(this, "安装 ") + pf.name
                                     + "（" + (doneParts[0] + 1) + "/" + parts + "）"));
                             try (InputStream in = new FileInputStream(pf.file)) {
                                 installOne(slot, pf.name, in, pf.size, userdataBytes,
@@ -1433,7 +1464,7 @@ public class MainActivity extends Activity {
                     } else {
                         for (SuperImage.Partition sp : plan.partitions) {
                             log.add("安装分区 " + sp.name + "（" + DsuManager.fmtBytes(sp.size) + "）");
-                            ui.post(() -> status.setText("安装 " + sp.name
+                            ui.post(() -> status.setText(I18n.t(this, "安装 ") + sp.name
                                     + "（" + (doneParts[0] + 1) + "/" + parts + "）"));
                             InputStream in = SuperImage.openPartition(plan.rawFile, sp);
                             installOne(slot, sp.name, in, sp.size, userdataBytes,
@@ -1445,7 +1476,7 @@ public class MainActivity extends Activity {
                 } else {
                     for (PartInput pi : folder) {
                         log.add("安装分区 " + pi.name + "（" + DsuManager.fmtBytes(pi.size) + "）");
-                        ui.post(() -> status.setText("安装 " + pi.name
+                        ui.post(() -> status.setText(I18n.t(this, "安装 ") + pi.name
                                 + "（" + (doneParts[0] + 1) + "/" + parts + "）"));
                         InputStream in = openPartStream(pi);
                         if (in == null) throw new RuntimeException("无法读取 " + pi.display);
@@ -1610,7 +1641,7 @@ public class MainActivity extends Activity {
 
     private void showSuccessDialog(String slot, int parts, InstallLogger log) {
         ThemeUtil.applyDialogTheme(this);
-        AlertDialog dlg = new AlertDialog.Builder(this)
+        AlertDialog dlg = new I18nDialog.Builder(this)
                 .setTitle("安装成功")
                 .setMessage("已安装到 DSU 槽「" + slot + "」\n共 " + parts + " 个分区。")
                 .setPositiveButton("保存日志", (d, w) -> saveLogViaSaf(log.text(), log.fileName()))
@@ -1642,7 +1673,7 @@ public class MainActivity extends Activity {
 
     private void showSoftwareFallbackDialog(String reason, InstallLogger log, String slot, long userdataBytes) {
         ThemeUtil.applyDialogTheme(this);
-        AlertDialog dlg = new AlertDialog.Builder(this)
+        AlertDialog dlg = new I18nDialog.Builder(this)
                 .setTitle("软件安装失败")
                 .setMessage(reason + "\n\n"
                         + "KernelSU 等 Root 方案下，gsi_tool 向 gsid 提交镜像数据可能被 SELinux 拒绝。\n"
@@ -1672,7 +1703,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < Math.min(6, extra.size()); i++) msg.append(extra.get(i)).append('\n');
         }
         ThemeUtil.applyDialogTheme(this);
-        AlertDialog.Builder b = new AlertDialog.Builder(this)
+        AlertDialog.Builder b = new I18nDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(msg.toString())
                 .setNegativeButton("关闭", null);
@@ -1697,7 +1728,7 @@ public class MainActivity extends Activity {
         box.setPadding(dp(24), dp(20), dp(24), dp(16));
         box.addView(status);
         box.addView(bar);
-        AlertDialog dlg = new AlertDialog.Builder(this).setView(box).setCancelable(false).create();
+        AlertDialog dlg = new I18nDialog.Builder(this).setView(box).setCancelable(false).create();
         dlg.show();
         if (dlg.getWindow() != null) dlg.getWindow().setBackgroundDrawable(rounded(P.surfaceContainerHigh, 24));
         return dlg;
@@ -1715,6 +1746,6 @@ public class MainActivity extends Activity {
     // ---------------- 工具 ----------------
 
     private void toast(String s) {
-        ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show());
+        ui.post(() -> Toast.makeText(this, I18n.t(this, s), Toast.LENGTH_LONG).show());
     }
 }

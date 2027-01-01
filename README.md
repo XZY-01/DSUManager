@@ -1,4 +1,11 @@
-﻿# DSU Manager
+# DSU Manager
+
+> [!WARNING]
+> **本项目为 Vibe Coding 作品，可能存在一些问题（包括 Bug、兼容性问题或数据风险）。请先备份重要数据，并在理解风险后使用。**
+>
+> **This is a vibe coding project and may contain bugs or other issues. Back up important data and use it at your own risk.**
+
+**简体中文** | [English](README_EN.md)
 
 > 在 Android 上管理 DSU（Dynamic System Updates，动态系统更新）多槽的 Material 3 工具。
 > 支持 Root（KernelSU / Magisk / APatch）与 **Shizuku 免 Root 原生安装**，无需电脑。
@@ -20,7 +27,7 @@
 
 - 测试设备：**Redmi K70 Pro（manet / 23117RK66C）**，HyperOS 3.0（Android 16），KernelSU
 - 理论支持 Android 11 ~ 17（minSdk 30 / targetSdk 36）
-- 纯 Java + 原生 Android View（无 AndroidX / Compose），单 APK 约 360 KB
+- 纯 Java + 原生 Android View（无 AndroidX / Compose），单 APK 约 530 KB
 
 ## 界面
 
@@ -63,6 +70,11 @@
 - 当前系统显示 **系统名**（HyperOS / ColorOS / LineageOS / MikuUI / Android）而不是设备名
 - 设置页槽位管理使用缓存秒开；整行点击即切换开关
 - 更新日志内置在「关于」页
+- **多语言界面**：默认跟随系统语言自动检测，也可手动选择 20 种语言：简体中文、繁體中文、English、日本語、한국어、Español、Français、Deutsch、Português、Русский、Italiano、العربية、हिन्दी、ไทย、Tiếng Việt、Bahasa Indonesia、Türkçe、Nederlands、Polski、Українська
+- **应用日志**：首页设置按钮左侧的文档图标；日志仅保留在当前进程内存，不写入磁盘，退出后清除
+- **DSU 备份 / 恢复**：设置页可备份槽位（系统镜像 + userdata + 元数据）到 `Download/DSUManager/backups/` 并恢复
+- **文件选择方式**：可在设置中选择安卓系统文件选择器（SAF）或 MT 管理器
+- **软件更新检查**：关于页可从 GitHub Releases 检测最新版本
 
 ### 环境与权限
 - Root 模式：KernelSU / Magisk / APatch
@@ -142,13 +154,14 @@ DSUManager/
 ├── apk/                  # 所有历史版本 APK
 ├── docs/                 # 编译说明 + 截图
 ├── README.md
+├── README_EN.md
 ├── CHANGELOG.md
 └── LICENSE
 ```
 
 ## 版本
 
-当前版本 **v2.9.2**。完整版本历史见 **[CHANGELOG.md](CHANGELOG.md)**，每个版本的 APK 都在
+当前版本 **v3.0**。完整版本历史见 **[CHANGELOG.md](CHANGELOG.md)**，每个版本的 APK 都在
 `apk/` 与 Releases 中提供。
 
 ## 致谢
@@ -173,4 +186,3 @@ DSUManager/
 ## License
 
 [MIT](LICENSE)。第三方组件（Shizuku SDK）遵循其 Apache-2.0 许可，见 [THIRD_PARTY.md](THIRD_PARTY.md)。
-
