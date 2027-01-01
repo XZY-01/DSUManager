@@ -22,9 +22,9 @@ if ($asciiPath) {
 }
 $build = "$proj\build"
 if ($asciiPath) {
-  $outApk = "$proj\..\releases\DSUManager-v2.9.1.apk"
+  $outApk = "$proj\..\releases\DSUManager-v2.9.2.apk"
 } else {
-  $outApk = Join-Path $tmpOutDir "DSUManager-v2.9.1.apk"
+  $outApk = Join-Path $tmpOutDir "DSUManager-v2.9.2.apk"
 }
 
 trap {
@@ -47,7 +47,7 @@ Write-Host "== aapt2 compile =="
 if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 
 Write-Host "== aapt2 link =="
-& "$bt\aapt2.exe" link -o "$build\base.apk" -I "$androidJar" --manifest "$proj\AndroidManifest.xml" -R "$build\res.zip" --java "$build\gen" --min-sdk-version 30 --target-sdk-version 36 --version-code 51 --version-name 2.9.1 --auto-add-overlay
+& "$bt\aapt2.exe" link -o "$build\base.apk" -I "$androidJar" --manifest "$proj\AndroidManifest.xml" -R "$build\res.zip" --java "$build\gen" --min-sdk-version 30 --target-sdk-version 36 --version-code 52 --version-name 2.9.2 --auto-add-overlay
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 Write-Host "== javac =="
@@ -104,7 +104,7 @@ Remove-Item "$outApk.idsig" -Force -ErrorAction SilentlyContinue
 if (-not $asciiPath) {
   $destDir = Join-Path (Split-Path -Parent $realProj) "releases"
   New-Item -ItemType Directory -Force $destDir | Out-Null
-  $dest = Join-Path $destDir "DSUManager-v2.9.1.apk"
+  $dest = Join-Path $destDir "DSUManager-v2.9.2.apk"
   Copy-Item $outApk $dest -Force
   Write-Host ("Copied to: " + $dest)
   & subst "${substDrive}:" /d | Out-Null

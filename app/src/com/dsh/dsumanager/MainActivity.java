@@ -104,6 +104,8 @@ public class MainActivity extends Activity {
         darkSnapshot = ThemeUtil.isDark(this);
         P = ThemeUtil.palette(this);
         dark = ThemeUtil.isDark(this);
+        AppLog.event(this, "应用启动");
+        logThemeState();
         imageCache = new File(getCacheDir(), "images");
         clearInstallCache();
         buildUi();
@@ -133,6 +135,7 @@ public class MainActivity extends Activity {
         darkSnapshot = ThemeUtil.isDark(this);
         P = ThemeUtil.palette(this);
         dark = darkSnapshot;
+        logThemeState();
         buildUi();
         render();
     }
@@ -248,6 +251,17 @@ public class MainActivity extends Activity {
         DotsButton dots = new DotsButton(P);
         dots.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
         top.addView(dots, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        TextView logBtn = text("日志", 13f, P.onSurfaceVariant, true);
+        logBtn.setGravity(Gravity.CENTER);
+        logBtn.setPadding(dp(8), 0, dp(8), 0);
+        logBtn.setBackground(rippleBg(Color.TRANSPARENT, 100));
+        logBtn.setClickable(true);
+        logBtn.setOnClickListener(v -> showAppLog());
+        LinearLayout.LayoutParams logLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
+        logLp.rightMargin = dp(4);
+        top.addView(logBtn, logLp);
         content.addView(top);
 
         bodyBox = new LinearLayout(this);
@@ -327,6 +341,7 @@ public class MainActivity extends Activity {
                 rootMode = fRoot;
                 shizukuMode = !fRoot && fShizukuPerm;
                 inDsu = fInDsu;
+                logEnvState(fInDsu, fRoot, fShizukuPerm, needRequest);
                 if (needRequest) ShizukuHelper.requestPermission(REQ_SHIZUKU);
                 refreshAsync();
             });
@@ -352,12 +367,69 @@ public class MainActivity extends Activity {
                 // 以 gsi_tool 的 running 为准：属性判断可能失效
                 if (state.running) inDsu = true;
                 if (!inDsu) AppPrefs.setMainName(this, EnvDetector.mainSystemName(this));
+                logDsuState(state);
                 render();
             });
         });
     }
 
     // ---------------- 渲染 ----------------
+
+    private void logThemeState() {
+        int seed = AppPrefs.seedColor(this);
+        String theme;
+        if (AppPrefs.monet(this) && seed == 0) theme = "跟随系统";
+        else if (seed == 0) theme = "默认紫色";
+        else theme = String.format(Locale.US, "自定义 #%06X", seed & 0xFFFFFF);
+        AppLog.recordState(this, "主题", (dark ? "深色" : "浅色") + " · " + theme);
+    }
+
+    private void logEnvState(boolean dsu, boolean root, boolean shizuku, boolean needRequest) {
+        String env = dsu ? "DSU" : "主系统";
+        String rootText = root ? "已授权" : (rootAvailable ? "未授权" : "不可用");
+        String szText = shizuku ? (needRequest ? "待授权" : "已授权") : "未连接";
+        AppLog.recordState(this, "运行环境", env + " · Root=" + rootText + " · Shizuku=" + szText);
+    }
+
+    private void logDsuState(DsuManager.State st) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("运行=").append(st.running ? "是" : "否")
+                .append(" · 已安装=").append(st.installed ? "是" : "否")
+                .append(" · 已启用=").append(st.enabled ? "是" : "否")
+                .append(" · 活动槽=").append(st.activeSlot.isEmpty() ? "无" : st.activeSlot)
+                .append(" · 状态=").append(st.installStatus.isEmpty() ? "未知" : st.installStatus)
+                .append(" · 槽数=").append(st.slots.size());
+        if (!st.slots.isEmpty()) {
+            ArrayList<DsuManager.Slot> sorted = new ArrayList<>(st.slots);
+            sorted.sort((a, b) -> a.name.compareTo(b.name));
+            sb.append("（");
+            for (int i = 0; i < sorted.size(); i++) {
+                if (i > 0) sb.append("，");
+                DsuManager.Slot s = sorted.get(i);
+                sb.append(s.name).append("=").append(DsuManager.fmtBytes(s.totalKB * 1024));
+            }
+            sb.append("）");
+        }
+        AppLog.recordState(this, "DSU", sb.toString());
+    }
+
+    private void showAppLog() {
+        ThemeUtil.applyDialogTheme(this);
+        TextView logView = text(AppLog.read(this), 11f, P.onSurfaceVariant, false);
+        logView.setTypeface(Typeface.MONOSPACE);
+        logView.setTextIsSelectable(true);
+        logView.setPadding(dp(20), dp(12), dp(20), dp(12));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(logView);
+        LinearLayout.LayoutParams svLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(420));
+        sv.setLayoutParams(svLp);
+        new AlertDialog.Builder(this)
+                .setTitle("应用日志")
+                .setView(sv)
+                .setPositiveButton("关闭", null)
+                .show();
+    }
 
     private void render() {
         bodyBox.removeAllViews();
@@ -454,7 +526,7 @@ public class MainActivity extends Activity {
             }
         }
 
-        TextView footer = text("DSU Manager v2.9.1　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
+        TextView footer = text("DSU Manager v2.9.2　·　开发者：XZY / 大肥鱼", 11f, P.onSurfaceVariant, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, dp(14), 0, dp(8));
         bodyBox.addView(footer);
@@ -1259,7 +1331,7 @@ public class MainActivity extends Activity {
         }
         boolean detail = AppPrefs.showInstallDetails(this);
         final InstallLogger log = new InstallLogger(this, slot);
-        log.add("=== DSU Manager 2.9.1 安装开始 ===");
+        log.add("=== DSU Manager 2.9.2 安装开始 ===");
         log.add("slot=" + slot + " userdata=" + DsuManager.fmtBytes(userdataBytes)
                 + " domain=" + AppPrefs.installDomain(this));
 
@@ -1646,4 +1718,3 @@ public class MainActivity extends Activity {
         ui.post(() -> Toast.makeText(this, s, Toast.LENGTH_LONG).show());
     }
 }
-

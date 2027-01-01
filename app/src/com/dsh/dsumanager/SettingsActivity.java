@@ -771,8 +771,8 @@ public class SettingsActivity extends Activity {
     private LinearLayout aboutCard() {
         LinearLayout c = card(P.surfaceContainer);
         c.addView(text("关于", 16f, P.onSurface, true));
-        c.addView(text("DSU Manager v2.9.1", 12f, P.onSurfaceVariant, false));
-        c.addView(settingRow("更新日志", "1.0 → 2.9.1", v -> showChangelog()));
+        c.addView(text("DSU Manager v2.9.2", 12f, P.onSurfaceVariant, false));
+        c.addView(settingRow("更新日志", "1.0 → 2.9.2", v -> showChangelog()));
         c.addView(settingRow("检查更新", "当前 v" + currentVersionName(), v -> checkUpdate()));
         c.addView(settingRow("GitHub 仓库", "github.com/XZY-01/DSUManager",
                 v -> openUrl("https://github.com/XZY-01/DSUManager")));
@@ -1149,6 +1149,9 @@ public class SettingsActivity extends Activity {
 
     private void showChangelog() {
         String text = "DSU Manager 更新日志\n\n"
+                + "2.9.2（2027-01）\n"
+                + "· 新增应用状态日志：首页设置按钮旁「日志」可查看；环境、DSU 槽位、主题、设置变化自动记录\n"
+                + "\n"
                 + "2.9.1（2026-12）\n"
                 + "· 设置页全部弹窗统一为 Material 3 风格\n"
                 + "\n"
